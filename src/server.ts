@@ -27,6 +27,7 @@ export function createServer(engine: Engine, gateways: readonly GatewayAdapter[]
     } else if (text) {
       res.setHeader('Content-Type', 'application/json');
     }
+    if (reply.reason !== undefined) res.setHeader('x-fakemomo-reason', reply.reason);
     if (reply.location !== undefined) res.setHeader('Location', reply.location);
     res.setHeader('Content-Length', Buffer.byteLength(text));
     if (reply.status === 413) res.setHeader('Connection', 'close');

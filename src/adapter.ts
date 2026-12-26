@@ -26,6 +26,8 @@ export interface Reply {
   html?: string;
   /** SHA-256 of the page's one inline script. Without it, scripts are blocked. */
   scriptHash?: string;
+  /** Why the request was refused, sent as x-fakemomo-reason, for gateways whose errors have no body. */
+  reason?: string;
   /** Redirect target. */
   location?: string;
 }
