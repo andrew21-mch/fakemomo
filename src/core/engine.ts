@@ -76,6 +76,11 @@ export class Engine {
     this.#options = { ...DEFAULTS, ...options };
   }
 
+  /** Replaced on every reset, so adapters can tie their own temporary data to it. */
+  get run(): object {
+    return this.#run;
+  }
+
   get(gateway: string, id: string): Payment | undefined {
     return this.#payments.get(`${gateway}/${id}`);
   }

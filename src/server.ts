@@ -16,12 +16,19 @@ export function createServer(engine: Engine, gateways: readonly GatewayAdapter[]
       console.error(err);
       reply = error(500, 'internal fakemomo error');
     }
-    const json = reply.body === undefined ? '' : JSON.stringify(reply.body);
+    const text = reply.html ?? (reply.body === undefined ? '' : JSON.stringify(reply.body));
     res.statusCode = reply.status;
-    if (json) res.setHeader('Content-Type', 'application/json');
-    res.setHeader('Content-Length', Buffer.byteLength(json));
+    if (reply.html !== undefined) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'");
+      res.setHeader('Cache-Control', 'no-store');
+    } else if (text) {
+      res.setHeader('Content-Type', 'application/json');
+    }
+    if (reply.location !== undefined) res.setHeader('Location', reply.location);
+    res.setHeader('Content-Length', Buffer.byteLength(text));
     if (reply.status === 413) res.setHeader('Connection', 'close');
-    res.end(json);
+    res.end(text);
   });
   server.on('close', () => engine.reset());
   return server;
@@ -47,6 +54,8 @@ async function route(req: IncomingMessage, engine: Engine, gateways: readonly Ga
     query: new URLSearchParams(search),
     headers: req.headers,
     body,
+    rawBody: text,
+    origin: `http://${req.headers.host ?? 'localhost'}`,
     scenario: undefined,
   };
 

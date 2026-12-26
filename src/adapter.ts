@@ -10,6 +10,10 @@ export interface GatewayRequest {
   headers: IncomingHttpHeaders;
   /** Parsed JSON. Undefined when the body is empty or not valid JSON. */
   body: unknown;
+  /** The body as received, for pages that submit HTML forms. */
+  rawBody: string;
+  /** How the caller reached fakemomo, for example http://127.0.0.1:23710 */
+  origin: string;
   /** Already validated x-fakemomo-scenario header. */
   scenario: Scenario | undefined;
 }
@@ -18,6 +22,10 @@ export interface Reply {
   status: number;
   /** Sent as JSON. Undefined sends an empty body. */
   body?: unknown;
+  /** Sent as an HTML page instead of JSON. */
+  html?: string;
+  /** Redirect target. */
+  location?: string;
 }
 
 /** One per gateway. Its name is also its URL prefix. */
