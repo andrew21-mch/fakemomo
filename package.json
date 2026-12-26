@@ -1,0 +1,36 @@
+{
+  "name": "fakemomo",
+  "version": "0.1.0",
+  "description": "Local simulator of mobile money gateways, for testing payments and callbacks offline and in CI",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "fakemomo": "dist/src/cli.js"
+  },
+  "files": [
+    "dist/src"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "npm run build && node dist/src/cli.js",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "prepack": "npm run build"
+  },
+  "keywords": [
+    "mobile-money",
+    "momo",
+    "pawapay",
+    "simulator",
+    "mock",
+    "callbacks",
+    "webhooks",
+    "testing"
+  ],
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "typescript": "^7.1.2"
+  }
+}
