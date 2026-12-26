@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { DEFAULTS, Engine } from './core/engine.js';
 import { gateways } from './gateways/index.js';
+import { clock } from './page.js';
 import { createServer } from './server.js';
 
 const DEFAULT_PORT = 23710;
@@ -79,7 +80,7 @@ const engine = new Engine({
   lateMs: number('late-ms', DEFAULTS.lateMs, 0, MAX_TIMER),
   retrySpeed: number('retry-speed', DEFAULTS.retrySpeed, 0.01, 1_000_000),
   callbackUrls: { pawapay: pawapayCallback },
-  log: (line) => console.log(`${new Date().toISOString().slice(11, 19)} ${line}`),
+  log: (line) => console.log(`${clock(new Date())} ${line}`),
 });
 
 const server = createServer(engine, gateways);
@@ -90,7 +91,7 @@ server.listen(port, options.host, () => {
   const address = server.address();
   const actual = typeof address === 'object' && address ? address.port : port;
   const host = options.host.includes(':') ? `[${options.host}]` : options.host;
-  console.log(`fakemomo is running at http://${host}:${actual}`);
+  console.log(`fakemomo is running. See your payments at http://${host}:${actual}`);
   for (const gateway of gateways) console.log(`  ${gateway.name}: http://${host}:${actual}/${gateway.name}`);
   if (!pawapayCallback) console.log('  No --pawapay-callback set: payments will settle but no callback will be sent.');
 });

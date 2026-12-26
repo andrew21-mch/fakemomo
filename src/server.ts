@@ -3,6 +3,7 @@ import type { GatewayAdapter, GatewayRequest, Reply } from './adapter.js';
 import { control, error } from './control.js';
 import type { Engine } from './core/engine.js';
 import { isScenario, SCENARIOS } from './core/scenarios.js';
+import { homePage } from './page.js';
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
@@ -20,7 +21,8 @@ export function createServer(engine: Engine, gateways: readonly GatewayAdapter[]
     res.statusCode = reply.status;
     if (reply.html !== undefined) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'");
+      const script = reply.scriptHash ? `; script-src 'sha256-${reply.scriptHash}'; connect-src 'self'` : '';
+      res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'unsafe-inline'; form-action 'self'${script}`);
       res.setHeader('Cache-Control', 'no-store');
     } else if (text) {
       res.setHeader('Content-Type', 'application/json');
@@ -58,6 +60,8 @@ async function route(req: IncomingMessage, engine: Engine, gateways: readonly Ga
     origin: `http://${req.headers.host ?? 'localhost'}`,
     scenario: undefined,
   };
+
+  if (method === 'GET' && path === '/') return homePage(engine);
 
   const prefix = path.split('/')[1];
   if (prefix === '_fakemomo') {

@@ -24,6 +24,8 @@ export interface Reply {
   body?: unknown;
   /** Sent as an HTML page instead of JSON. */
   html?: string;
+  /** SHA-256 of the page's one inline script. Without it, scripts are blocked. */
+  scriptHash?: string;
   /** Redirect target. */
   location?: string;
 }
