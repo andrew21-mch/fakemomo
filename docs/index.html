@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>fakemomo: test mobile money payments on your own computer</title>
-<meta name="description" content="A free local simulator of pawaPay, Tranzak and MTN MoMo. Test payments and callbacks offline and in CI.">
+<title>fakemomo: test mobile money and card payments on your own computer</title>
+<meta name="description" content="A free local simulator of pawaPay, Tranzak, MTN MoMo and Stripe. Test payments and callbacks offline and in CI.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23f3a9bd' d='M4 1h11v11H4z'/%3E%3Cpath fill='%23233a94' d='M1 4h11v11H1z'/%3E%3C/svg%3E">
 <style>
 /* Carbon-copy receipt book: blue ink, white top copy, pink duplicate. Pink always means "callback". */
@@ -89,8 +89,8 @@ footer { margin-top: 5rem; padding-top: 1.5rem; padding-bottom: 3rem; }
   <div class="top"><span class="name">fakemomo</span><nav aria-label="Main"><a href="#start">Get started</a> <a href="#questions">Questions</a> <a href="https://www.npmjs.com/package/fakemomo">npm</a> <a href="https://github.com/andrew21-mch/fakemomo">GitHub</a></nav></div>
 
   <h1>Test the callbacks that come late, twice or never</h1>
-  <p class="lead">fakemomo simulates pawaPay, Tranzak and MTN MoMo on your own computer. Your app sends a payment, and the
-  phone number you use decides what happens next.</p>
+  <p class="lead">fakemomo simulates mobile money and card payments on your own computer: pawaPay, Tranzak, MTN MoMo and
+  Stripe. Your app sends a payment, and you decide what happens next.</p>
 
   <div class="book">
     <fieldset id="phones">
@@ -116,8 +116,9 @@ footer { margin-top: 5rem; padding-top: 1.5rem; padding-bottom: 3rem; }
 
   <section>
     <h2>Why it exists</h2>
-    <p>With mobile money, your app does not know at once whether the customer paid. The customer confirms on their phone, and
-    the gateway tells your app later by calling a URL on your server. That call is the callback.</p>
+    <p>With mobile money and hosted card pages, your app does not know at once whether the customer paid. The customer
+    confirms on their phone or on the gateway’s page, and the gateway tells your app later by calling a URL on your server.
+    That call is the callback, or webhook.</p>
     <p>Many payment bugs hide in that wait. A callback comes twice and the customer is credited twice. It comes before your
     app has saved the payment, so nothing matches. It never comes, and a paid order stays unpaid.</p>
     <p>These are hard to cause on purpose with a real sandbox, and it cannot reach an app on your own computer without a
@@ -155,10 +156,22 @@ PAWAPAY_TOKEN=anything</code></pre>
         <tr><td>pawaPay</td><td><code>http://127.0.0.1:23710/pawapay</code></td><td>Deposits and the Payment Page</td></tr>
         <tr><td>Tranzak</td><td><code>http://127.0.0.1:23710/tranzak</code></td><td>Mobile wallet charge and web redirect</td></tr>
         <tr><td>MTN&nbsp;MoMo</td><td><code>http://127.0.0.1:23710/mtn</code></td><td>Collections (request to pay)</td></tr>
+        <tr><td>Stripe</td><td><code>http://127.0.0.1:23710</code></td><td>One-time card payments with Checkout</td></tr>
       </tbody>
     </table></div>
     <p class="after">The README has complete <a href="https://github.com/andrew21-mch/fakemomo#use-it-with-your-app">Laravel, Node
     and GitHub Actions examples</a>.</p>
+  </section>
+
+  <section>
+    <h2>Test card payments with Stripe</h2>
+    <p>Point Stripe’s own library at fakemomo. This is the Node version:</p>
+<pre tabindex="0"><code>const stripe = new Stripe('sk_test_anything', { host: '127.0.0.1', port: 23710, protocol: 'http' });</code></pre>
+    <p class="after">Create a Checkout Session as usual and open its URL. A small local page lets you choose a test card and what
+    should happen: a decline, a late webhook, the same webhook three times, or none. Webhooks are signed, so your
+    signature check runs too.</p>
+    <p>The page only accepts Stripe’s test cards. Subscriptions and refunds are not simulated yet.
+    <a href="https://github.com/andrew21-mch/fakemomo#stripe-details">Read the Stripe details</a>.</p>
   </section>
 
   <section class="look">
@@ -191,11 +204,11 @@ PAWAPAY_TOKEN=anything</code></pre>
 
   <section id="questions">
     <h2>Questions</h2>
-    <details><summary>Does any real money move?</summary><p>No. fakemomo never contacts a gateway or a phone company. It only talks to your app.</p></details>
-    <details><summary>Do I need an account with pawaPay, Tranzak or MTN?</summary><p>Not to use fakemomo. You need one before you go live.</p></details>
+    <details><summary>Does any real money move?</summary><p>No. fakemomo never contacts a gateway, a bank or a phone company. It only talks to your app.</p></details>
+    <details><summary>Do I need an account with the gateway?</summary><p>Not to use fakemomo. You need one before you go live.</p></details>
     <details><summary>Does it work without internet?</summary><p>Yes, once it is installed. <code>npx</code> needs internet the first time, to download it.</p></details>
     <details><summary>Which programming languages does it work with?</summary><p>Any of them. Your app only needs to send HTTP requests. Node has to be installed to run fakemomo itself.</p></details>
-    <details><summary>What if I use a phone number that is not on the list?</summary><p>The payment succeeds, unless you choose another default on the local page.</p></details>
+    <details><summary>Can I use it outside Cameroon?</summary><p>Yes. Stripe payments work in any currency. For now, pawaPay and Tranzak payments are only simulated for Cameroon, and the test phone numbers are Cameroonian.</p></details>
     <details><summary>Does it replace the gateway’s sandbox?</summary><p>No. Use fakemomo while you build and in automated tests, then test once more with the real sandbox.</p></details>
     <details><summary>My gateway is not here. Can I add it?</summary><p>Yes. The <a href="https://github.com/andrew21-mch/fakemomo/blob/main/CONTRIBUTING.md">contributor guide</a> has a complete example. Each gateway is one adapter.</p></details>
   </section>
