@@ -34,6 +34,11 @@ export interface Reply {
 
 /** One per gateway. Its name is also its URL prefix. */
 export interface GatewayAdapter extends GatewayRules {
+  /**
+   * A first path segment that also belongs to this gateway, for client libraries that cannot add the prefix.
+   * It stays in req.path.
+   */
+  rootSegment?: string;
   /** The gateway's own word for the payment's state. */
   status(payment: Payment): string;
   /** Returns undefined when the route does not exist. */

@@ -43,14 +43,20 @@ export type PostResult = { httpStatus: number } | { error: string };
  * Uses node:http because fetch keeps connections open, which can block
  * single-threaded development servers.
  */
-export function post(url: string, body: string, timeoutMs: number, signal: AbortSignal): Promise<PostResult> {
+export function post(
+  url: string,
+  body: string,
+  timeoutMs: number,
+  signal: AbortSignal,
+  extraHeaders: Record<string, string> = {},
+): Promise<PostResult> {
   return new Promise((resolve) => {
     const client = url.startsWith('https:') ? https : http;
     const req = client.request(url, {
       method: 'POST',
       agent: false,
       signal,
-      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
+      headers: { ...extraHeaders, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
     });
     const timer = setTimeout(() => {
       req.destroy(new Error(`no response within ${timeoutMs / 1000}s`));

@@ -11,6 +11,8 @@ export interface GatewayRules {
   defaultFailure: string;
   callback: CallbackPolicy;
   callbackBody(payment: Payment): unknown;
+  /** Extra headers for one callback attempt, such as a signature of the exact body. */
+  callbackHeaders?(body: string): Record<string, string>;
 }
 
 export interface Payment {
@@ -201,7 +203,8 @@ export class Engine {
       delivery.url = safeUrl(payment.callbackUrl);
       const { callback } = payment.gateway;
       const body = JSON.stringify(payment.gateway.callbackBody(payment));
-      const result = await post(payment.callbackUrl, body, callback.timeoutMs, signal);
+      const headers = payment.gateway.callbackHeaders?.(body);
+      const result = await post(payment.callbackUrl, body, callback.timeoutMs, signal, headers);
       Object.assign(delivery, result);
       delivery.delivered = 'httpStatus' in result && callback.isDelivered(result.httpStatus);
     }

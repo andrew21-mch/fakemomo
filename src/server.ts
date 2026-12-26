@@ -70,7 +70,7 @@ async function route(req: IncomingMessage, engine: Engine, gateways: readonly Ga
     return (await control(request, engine, gateways)) ?? notFound(method, path);
   }
 
-  const gateway = gateways.find((g) => g.name === prefix);
+  const gateway = gateways.find((g) => g.name === prefix || g.rootSegment === prefix);
   if (!gateway) return notFound(method, path);
 
   const scenario = req.headers['x-fakemomo-scenario'];
@@ -78,7 +78,7 @@ async function route(req: IncomingMessage, engine: Engine, gateways: readonly Ga
     if (!isScenario(scenario)) return error(400, `x-fakemomo-scenario must be one of: ${SCENARIOS.join(', ')}`);
     request.scenario = scenario;
   }
-  request.path = path.slice(gateway.name.length + 1);
+  if (gateway.name === prefix) request.path = path.slice(prefix.length + 1);
   // Invalid JSON reaches the adapter as an undefined body, so it can answer in the gateway's own format.
   return (await gateway.handle(request, engine)) ?? notFound(method, path);
 }
