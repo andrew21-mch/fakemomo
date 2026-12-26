@@ -1,7 +1,7 @@
 {
   "name": "fakemomo",
-  "version": "0.1.0",
-  "description": "Local simulator of mobile money gateways, for testing payments and callbacks offline and in CI",
+  "version": "0.2.0",
+  "description": "Free local simulator of mobile money and card payment gateways (pawaPay, Tranzak, MTN MoMo, Stripe). Test payments and callbacks offline and in CI.",
   "license": "MIT",
   "author": "andrew21-mch",
   "repository": {
@@ -37,7 +37,11 @@
     "testing",
     "tranzak",
     "mtn",
-    "cameroon"
+    "cameroon",
+    "stripe",
+    "stripe-checkout",
+    "payments",
+    "africa"
   ],
   "devDependencies": {
     "@types/node": "^20.19.43",
