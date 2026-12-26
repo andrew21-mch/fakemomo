@@ -2,7 +2,7 @@ import http, { type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { TestContext } from 'node:test';
 import { Engine, type EngineOptions } from '../src/core/engine.js';
-import { gateways } from '../src/gateways/index.js';
+import { createGateways } from '../src/gateways/index.js';
 import { createServer } from '../src/server.js';
 
 export interface Received {
@@ -38,7 +38,7 @@ export async function startReceiver(t: TestContext, respond: (count: number) => 
 /** fakemomo itself, on a free port, with short timings. */
 export async function startFakemomo(t: TestContext, options: Partial<EngineOptions> = {}) {
   const engine = new Engine({ settleMs: 40, lateMs: 200, duplicateGapMs: 60, retrySpeed: 60_000, ...options });
-  const server = createServer(engine, gateways);
+  const server = createServer(engine, createGateways({ tranzakAuthKey: 'hook-key' }));
   const url = await listen(server);
   t.after(() => {
     server.close();
