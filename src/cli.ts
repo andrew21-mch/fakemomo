@@ -1,0 +1,98 @@
+#!/usr/bin/env node
+import { readFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+import { DEFAULTS, Engine } from './core/engine.js';
+import { gateways } from './gateways/index.js';
+import { createServer } from './server.js';
+
+const DEFAULT_PORT = 23710;
+
+const HELP = `fakemomo - local simulator of mobile money gateways
+
+Usage: npx fakemomo [options]
+
+  --port <n>                Port (default ${DEFAULT_PORT})
+  --host <address>          Address to listen on (default 127.0.0.1)
+  --settle-ms <n>           Time until a payment settles (default ${DEFAULTS.settleMs})
+  --late-ms <n>             Extra wait for late-callback (default ${DEFAULTS.lateMs})
+  --retry-speed <n>         Speed-up for retry waits (default ${DEFAULTS.retrySpeed}: 1 minute becomes 1 second)
+  --pawapay-callback <url>  Where to send pawaPay callbacks
+  --help, --version`;
+
+function fail(message: string): never {
+  console.error(`fakemomo: ${message}`);
+  process.exit(1);
+}
+
+function readOptions() {
+  try {
+    return parseArgs({
+      options: {
+        port: { type: 'string' },
+        host: { type: 'string', default: '127.0.0.1' },
+        'settle-ms': { type: 'string' },
+        'late-ms': { type: 'string' },
+        'retry-speed': { type: 'string' },
+        'pawapay-callback': { type: 'string' },
+        help: { type: 'boolean' },
+        version: { type: 'boolean' },
+      },
+    }).values;
+  } catch (err) {
+    fail(`${(err as Error).message}\nRun with --help to see the options.`);
+  }
+}
+
+const options = readOptions();
+
+function number(name: 'port' | 'settle-ms' | 'late-ms' | 'retry-speed', fallback: number, min: number, max: number): number {
+  const text = options[name];
+  if (text === undefined) return fallback;
+  const value = Number(text);
+  const whole = name === 'retry-speed' || Number.isInteger(value);
+  if (text.trim() === '' || !whole || !(value >= min && value <= max)) fail(`--${name} must be a number from ${min} to ${max}`);
+  return value;
+}
+
+function callbackUrl(name: 'pawapay-callback'): string | undefined {
+  const text = options[name];
+  if (text === undefined) return undefined;
+  if (!URL.canParse(text) || !/^https?:$/.test(new URL(text).protocol)) fail(`--${name} must be an http(s) URL`);
+  return text;
+}
+
+if (options.help) {
+  console.log(HELP);
+  process.exit(0);
+}
+if (options.version) {
+  const file = new URL('../../package.json', import.meta.url);
+  console.log((JSON.parse(readFileSync(file, 'utf8')) as { version: string }).version);
+  process.exit(0);
+}
+
+const MAX_TIMER = 2 ** 31 - 1;
+const port = number('port', DEFAULT_PORT, 0, 65535);
+const pawapayCallback = callbackUrl('pawapay-callback');
+const engine = new Engine({
+  settleMs: number('settle-ms', DEFAULTS.settleMs, 0, MAX_TIMER),
+  lateMs: number('late-ms', DEFAULTS.lateMs, 0, MAX_TIMER),
+  retrySpeed: number('retry-speed', DEFAULTS.retrySpeed, 0.01, 1_000_000),
+  callbackUrls: { pawapay: pawapayCallback },
+  log: (line) => console.log(`${new Date().toISOString().slice(11, 19)} ${line}`),
+});
+
+const server = createServer(engine, gateways);
+server.on('error', (err: NodeJS.ErrnoException) => {
+  fail(err.code === 'EADDRINUSE' ? `port ${port} is already in use, try --port <other>` : err.message);
+});
+server.listen(port, options.host, () => {
+  const address = server.address();
+  const actual = typeof address === 'object' && address ? address.port : port;
+  const host = options.host.includes(':') ? `[${options.host}]` : options.host;
+  console.log(`fakemomo is running at http://${host}:${actual}`);
+  for (const gateway of gateways) console.log(`  ${gateway.name}: http://${host}:${actual}/${gateway.name}`);
+  if (!pawapayCallback) console.log('  No --pawapay-callback set: payments will settle but no callback will be sent.');
+});
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit(0));
