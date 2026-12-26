@@ -4,7 +4,7 @@ A free local simulator of mobile money gateways. Test payments and callbacks off
 
 Unofficial, not affiliated with any gateway. MIT licence, no accounts, no telemetry.
 
-**Status:** pawaPay deposits (Merchant API v2) work. Tranzak and MTN MoMo are planned.
+**Status:** pawaPay deposits (Merchant API v2) work, directly and through the Payment Page. Tranzak and MTN MoMo are planned.
 
 ## Quick start
 
@@ -74,8 +74,11 @@ With `next`, `failureReason` applies once. Without it, the reason stays until yo
 Checked against the [public docs](https://docs.pawapay.io/v2) on 2026-12-26, not yet against real sandbox responses.
 
 - Providers: `MTN_MOMO_CMR` and `ORANGE_CMR`, in XAF, without decimals.
+- Payment Page: `POST /v2/paymentpage` returns a `redirectUrl` to a small local page. As with the real one, the
+  deposit is `NOT_FOUND` until the customer presses Pay, the page expires after 15 minutes without a callback, and
+  the customer goes back to `returnUrl` with `depositId` added. A one-time "next" scenario is used when Pay is pressed.
 - Callbacks: only HTTP 200 counts as delivered. 30 second timeout, up to 8 attempts, waiting 1, 1, 3, 5, 5, 5 and 5 minutes.
-- Not simulated: signatures, the separate 10 second connection timeout, skipped attempts for slow
+- Not simulated: Checkouts, `language` on the Payment Page (always English), signatures, the separate 10 second connection timeout, skipped attempts for slow
   receivers, and rejection of unknown fields (`UNSUPPORTED_PARAMETER`).
 - pawaPay's own sandbox test numbers have no special effect here.
 
@@ -90,6 +93,9 @@ Checked against the [public docs](https://docs.pawapay.io/v2) on 2026-12-26, not
 - The default `customerMessage` (`fakemomo`). The real one is your company name.
 - No `providerTransactionId` on failed deposits.
 - `DUPLICATE_IGNORED` has no `created` field. The docs' example shows one.
+- Payment Page: a failed payment also returns the customer to `returnUrl`; `amountDetails` without `country` or
+  `phoneNumber` is a `MISSING_PARAMETER`; countries other than `CMR` are an `INVALID_PARAMETER`; a `depositId` that
+  was already paid still gets a page.
 - Redirect responses to callbacks count as failures and are not followed.
 
 ## Tests
