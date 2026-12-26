@@ -103,6 +103,8 @@ export const acme: GatewayAdapter = {
 - Mark every guess with an `UNVERIFIED` comment.
 - If the payer uses a web page, call `engine.create()` first and `engine.start()` when they press Pay. `tranzak.ts` does this.
 - Only redirect to http(s) URLs, and use `escapeHtml` for all data in HTML.
+- If callbacks are signed, add `callbackHeaders`. `stripe.ts` does this.
+- If the gateway's client library cannot add `/acme` to its base URL, set `rootSegment`.
 - Never log credentials.
 
 ### 3. Register it

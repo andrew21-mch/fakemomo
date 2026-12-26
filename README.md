@@ -1,7 +1,7 @@
 # fakemomo
 
-A free local simulator of mobile money gateways. Test payments and callbacks offline and in CI, including the callbacks
-that arrive late, twice, too early or never.
+A free local simulator of mobile money and card payment gateways. Test payments and callbacks offline and in CI,
+including the callbacks that arrive late, twice, too early or never. It works with any programming language.
 
 **Unofficial. Not affiliated with, or endorsed by, any gateway.** Free under the MIT licence, with no accounts and no
 telemetry.
@@ -11,6 +11,7 @@ telemetry.
 | [pawaPay](#pawapay-details) | Deposits, directly and through the Payment Page | Merchant API v2 | 2026-12-26, against the public docs |
 | [Tranzak](#tranzak-details) | Collections by mobile wallet charge and web redirect | `/xp021/v1` | 2026-12-26, against the public docs |
 | [MTN MoMo](#mtn-momo-details) | Collections (request to pay) | `/collection/v1_0` | 2026-12-26, against the public docs and API schema |
+| [Stripe](#stripe-details) | One-time card payments with Checkout | 2026-12-16.endive | 2026-12-26, against the public docs and OpenAPI file |
 
 No gateway has been compared with real sandbox responses yet. Each gateway section lists what is **UNVERIFIED**. If you
 see a difference, [please report it](CONTRIBUTING.md).
@@ -52,6 +53,9 @@ Change the gateway's base URL, and tell fakemomo where your callback route is. A
 | pawaPay | `https://api.sandbox.pawapay.io` | `http://127.0.0.1:23710/pawapay` | `--pawapay-callback <url>` |
 | Tranzak | `https://sandbox.dsapi.tranzak.me` | `http://127.0.0.1:23710/tranzak` | `callbackUrl` in the request, or `--tranzak-callback <url>` |
 | MTN MoMo | `https://sandbox.momodeveloper.mtn.com` | `http://127.0.0.1:23710/mtn` | `X-Callback-Url` header, or `--mtn-callback <url>` |
+| Stripe | `https://api.stripe.com` | `http://127.0.0.1:23710` | `--stripe-callback <url>` |
+
+Stripe's address has no `/stripe` at the end, because some Stripe libraries cannot add one. [How to set it](#stripe-details).
 
 ### Laravel
 
@@ -200,6 +204,8 @@ choose the default scenario.
 | 237670000006 | `no-callback` | Succeeds, no callback |
 | 237670000007 | `stuck` | Stays pending forever |
 
+With Stripe there is no phone number, so you choose on the card page instead. See [Stripe details](#stripe-details).
+
 The scenario is chosen in this order: the `x-fakemomo-scenario` request header, the test phone,
 the one-time "next" scenario, then the default (`success`).
 
@@ -228,6 +234,8 @@ With `next`, `failureReason` applies once. Without it, the reason stays until yo
 | `--pawapay-callback` | none | Where to send pawaPay callbacks |
 | `--tranzak-callback` | none | Where to send Tranzak webhooks. A `callbackUrl` in the request wins |
 | `--mtn-callback` | none | Where to send MTN callbacks. An `X-Callback-Url` header wins |
+| `--stripe-callback` | none | Where to send Stripe webhooks |
+| `--stripe-webhook-secret` | `whsec_fakemomo` | Signs Stripe webhooks. Use the same value in your app |
 | `--tranzak-auth-key` | empty | The `authKey` to put in Tranzak webhooks |
 
 ## pawaPay details
@@ -306,6 +314,69 @@ Source: [public docs and API schema](https://momodeveloper.mtn.com).
 - Callbacks wait up to 30 seconds and count as delivered on any 2xx. They are sent once, as documented.
 - Callbacks use POST, as in the spec and MTN's callback page. Another MTN page says PUT, and MTN asks you to allow both.
 - Which fields are required: `amount`, `currency` and `payer`.
+
+## Stripe details
+
+Source: [public docs](https://docs.stripe.com/payments/checkout) and [OpenAPI file](https://github.com/stripe/openapi).
+
+Use any API key, and `whsec_fakemomo` as the webhook signing secret. Point Stripe's library at fakemomo:
+
+```js
+const stripe = new Stripe('sk_test_anything', { host: '127.0.0.1', port: 23710, protocol: 'http' });
+```
+
+```php
+$stripe = new \Stripe\StripeClient(['api_key' => 'sk_test_anything', 'api_base' => 'http://127.0.0.1:23710']);
+```
+
+Only do this in development. Then create a Checkout Session as usual and open its `url`. It shows a small local page where you
+choose a test card and a scenario.
+
+| Scenario | What happens |
+| - | - |
+| `success` | The webhook is sent, your app answers, then the customer returns to `success_url` |
+| `failed` | The card is declined. The session stays open, so the customer can try another card |
+| `late-callback` | The customer returns first. The webhook comes 15 seconds later |
+| `duplicate-callback` | The same event, with the same ID, three times |
+| `early-callback` | The webhook is sent at once, and the customer returns within 1 second, even if your app is still handling it |
+| `no-callback` | Paid, but no webhook |
+| `stuck` | The payment never finishes |
+
+| Test card | Result |
+| - | - |
+| 4242 4242 4242 4242 | Accepted |
+| 4000 0000 0000 0002 | `generic_decline` |
+| 4000 0000 0000 9995 | `insufficient_funds` |
+| 4000 0000 0000 0069 | `expired_card` |
+| 4000 0000 0000 0127 | `incorrect_cvc` |
+
+Every other card is refused. **Never type a real card number.** In an automated test, pay without a browser by posting the
+form: `curl <session url> -d card=4242424242424242 -d scenario=duplicate-callback`.
+
+- Routes, also under `/stripe`: create, retrieve, expire and list the line items of a Checkout Session, and retrieve a
+  PaymentIntent. `expand` works for `line_items` and `payment_intent`.
+- Webhooks: `checkout.session.completed`, `checkout.session.expired` and `payment_intent.payment_failed`, signed with
+  `Stripe-Signature`. Real Stripe also sends other events, such as `payment_intent.succeeded`, if you ask for them.
+- As documented: metadata on the session is not copied to the PaymentIntent. Use `payment_intent_data[metadata]` for that.
+- Amounts are in the smallest currency unit. XAF, XOF, JPY and some others have no decimals, so 500 means 500 XAF.
+- `Idempotency-Key` works, until you reset or restart fakemomo.
+- Each card attempt is one payment on the local page. An expired session is shown as a failed payment.
+- Not simulated, and answered with a clear error: subscriptions, dashboard prices (`price`), discounts, tax, shipping,
+  custom fields, embedded pages, customers, refunds, 3D Secure and direct PaymentIntents. The `Stripe-Account` header is only
+  copied to events.
+- Other options that do not change the result, such as `locale`, are accepted and ignored. Metadata limits are not checked.
+
+**UNVERIFIED:**
+
+- All error texts, and which parameters are required besides `mode` and `line_items`.
+- Webhooks wait up to 30 seconds. The three sandbox retries come after 10, 60 and 120 minutes, shortened by `--retry-speed`.
+- `api_version` in events is the `Stripe-Version` of the request. A real endpoint has its own version.
+- The object shape is the newest one, whatever version you ask for.
+- `customer_details` when the customer was not given: `customer@example.com` and `Test Customer`.
+- `payment_method` and the line item's `price` are `null`.
+- `payment_intent` is set after a declined card, and is `processing` while stuck.
+- The smallest total is 1. The real minimum depends on the currency and your account.
+- An expired session's event is sent when the session is next opened or retrieved, or at once when you expire it yourself.
 
 ## Security
 
