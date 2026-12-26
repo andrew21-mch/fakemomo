@@ -30,6 +30,11 @@ curl http://127.0.0.1:23710/pawapay/v2/deposits \
 In your app, change the pawaPay base URL from `https://api.sandbox.pawapay.io` to
 `http://127.0.0.1:23710/pawapay`. Any token is accepted.
 
+## Local page
+
+Open http://127.0.0.1:23710 to see each payment and every callback attempt. You can resend a callback there and
+choose the default scenario.
+
 ## Scenarios
 
 | Test phone | Scenario | What happens |
