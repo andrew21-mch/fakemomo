@@ -3,6 +3,13 @@
   "version": "0.1.0",
   "description": "Local simulator of mobile money gateways, for testing payments and callbacks offline and in CI",
   "license": "MIT",
+  "author": "andrew21-mch",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andrew21-mch/fakemomo.git"
+  },
+  "homepage": "https://andrew21-mch.github.io/fakemomo/",
+  "bugs": "https://github.com/andrew21-mch/fakemomo/issues",
   "type": "module",
   "bin": {
     "fakemomo": "dist/src/cli.js"
@@ -14,7 +21,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc",
     "start": "npm run build && node dist/src/cli.js",
     "test": "npm run build && node --test dist/test/*.test.js",
     "prepack": "npm run build"
@@ -27,7 +34,10 @@
     "mock",
     "callbacks",
     "webhooks",
-    "testing"
+    "testing",
+    "tranzak",
+    "mtn",
+    "cameroon"
   ],
   "devDependencies": {
     "@types/node": "^20.19.43",
