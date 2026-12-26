@@ -11,7 +11,7 @@ const ABOUT: Record<Scenario, string> = {
   failed: 'fails, one callback',
   'late-callback': 'succeeds, callback comes much later',
   'duplicate-callback': 'succeeds, same callback three times',
-  'early-callback': 'callback comes before the API response',
+  'early-callback': 'callback comes as early as possible',
   'no-callback': 'succeeds, no callback',
   stuck: 'stays pending forever',
 };

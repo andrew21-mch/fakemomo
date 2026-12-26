@@ -3,12 +3,13 @@ import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { DEFAULTS, Engine } from './core/engine.js';
 import { createGateways } from './gateways/index.js';
+import { STRIPE_WEBHOOK_SECRET } from './gateways/stripe.js';
 import { clock } from './page.js';
 import { createServer } from './server.js';
 
 const DEFAULT_PORT = 23710;
 
-const HELP = `fakemomo - local simulator of mobile money gateways
+const HELP = `fakemomo - local simulator of payment gateways: pawaPay, Tranzak, MTN MoMo and Stripe
 
 Usage: npx fakemomo [options]
 
@@ -21,6 +22,9 @@ Usage: npx fakemomo [options]
   --tranzak-callback <url>  Where to send Tranzak webhooks
   --tranzak-auth-key <key>  The authKey to put in Tranzak webhooks
   --mtn-callback <url>      Where to send MTN callbacks
+  --stripe-callback <url>   Where to send Stripe webhooks
+  --stripe-webhook-secret <secret>
+                            Signs Stripe webhooks (default ${STRIPE_WEBHOOK_SECRET})
   --help, --version`;
 
 function fail(message: string): never {
@@ -41,6 +45,8 @@ function readOptions() {
         'tranzak-callback': { type: 'string' },
         'tranzak-auth-key': { type: 'string' },
         'mtn-callback': { type: 'string' },
+        'stripe-callback': { type: 'string' },
+        'stripe-webhook-secret': { type: 'string' },
         help: { type: 'boolean' },
         version: { type: 'boolean' },
       },
@@ -61,7 +67,7 @@ function number(name: 'port' | 'settle-ms' | 'late-ms' | 'retry-speed', fallback
   return value;
 }
 
-function callbackUrl(name: 'pawapay-callback' | 'tranzak-callback' | 'mtn-callback'): string | undefined {
+function callbackUrl(name: 'pawapay-callback' | 'tranzak-callback' | 'mtn-callback' | 'stripe-callback'): string | undefined {
   const text = options[name];
   if (text === undefined) return undefined;
   if (!URL.canParse(text) || !/^https?:$/.test(new URL(text).protocol)) fail(`--${name} must be an http(s) URL`);
@@ -84,8 +90,13 @@ const callbackUrls: Record<string, string | undefined> = {
   pawapay: callbackUrl('pawapay-callback'),
   tranzak: callbackUrl('tranzak-callback'),
   mtn: callbackUrl('mtn-callback'),
+  stripe: callbackUrl('stripe-callback'),
 };
-const gateways = createGateways({ tranzakAuthKey: options['tranzak-auth-key'] });
+if (options['stripe-webhook-secret'] === '') fail('--stripe-webhook-secret must not be empty');
+const gateways = createGateways({
+  tranzakAuthKey: options['tranzak-auth-key'],
+  stripeWebhookSecret: options['stripe-webhook-secret'],
+});
 const engine = new Engine({
   settleMs: number('settle-ms', DEFAULTS.settleMs, 0, MAX_TIMER),
   lateMs: number('late-ms', DEFAULTS.lateMs, 0, MAX_TIMER),
