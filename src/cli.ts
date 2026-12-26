@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { DEFAULTS, Engine } from './core/engine.js';
-import { gateways } from './gateways/index.js';
+import { createGateways } from './gateways/index.js';
 import { clock } from './page.js';
 import { createServer } from './server.js';
 
@@ -18,6 +18,8 @@ Usage: npx fakemomo [options]
   --late-ms <n>             Extra wait for late-callback (default ${DEFAULTS.lateMs})
   --retry-speed <n>         Speed-up for retry waits (default ${DEFAULTS.retrySpeed}: 1 minute becomes 1 second)
   --pawapay-callback <url>  Where to send pawaPay callbacks
+  --tranzak-callback <url>  Where to send Tranzak webhooks
+  --tranzak-auth-key <key>  The authKey to put in Tranzak webhooks
   --help, --version`;
 
 function fail(message: string): never {
@@ -35,6 +37,8 @@ function readOptions() {
         'late-ms': { type: 'string' },
         'retry-speed': { type: 'string' },
         'pawapay-callback': { type: 'string' },
+        'tranzak-callback': { type: 'string' },
+        'tranzak-auth-key': { type: 'string' },
         help: { type: 'boolean' },
         version: { type: 'boolean' },
       },
@@ -55,7 +59,7 @@ function number(name: 'port' | 'settle-ms' | 'late-ms' | 'retry-speed', fallback
   return value;
 }
 
-function callbackUrl(name: 'pawapay-callback'): string | undefined {
+function callbackUrl(name: 'pawapay-callback' | 'tranzak-callback'): string | undefined {
   const text = options[name];
   if (text === undefined) return undefined;
   if (!URL.canParse(text) || !/^https?:$/.test(new URL(text).protocol)) fail(`--${name} must be an http(s) URL`);
@@ -74,12 +78,16 @@ if (options.version) {
 
 const MAX_TIMER = 2 ** 31 - 1;
 const port = number('port', DEFAULT_PORT, 0, 65535);
-const pawapayCallback = callbackUrl('pawapay-callback');
+const callbackUrls: Record<string, string | undefined> = {
+  pawapay: callbackUrl('pawapay-callback'),
+  tranzak: callbackUrl('tranzak-callback'),
+};
+const gateways = createGateways({ tranzakAuthKey: options['tranzak-auth-key'] });
 const engine = new Engine({
   settleMs: number('settle-ms', DEFAULTS.settleMs, 0, MAX_TIMER),
   lateMs: number('late-ms', DEFAULTS.lateMs, 0, MAX_TIMER),
   retrySpeed: number('retry-speed', DEFAULTS.retrySpeed, 0.01, 1_000_000),
-  callbackUrls: { pawapay: pawapayCallback },
+  callbackUrls,
   log: (line) => console.log(`${clock(new Date())} ${line}`),
 });
 
@@ -92,8 +100,10 @@ server.listen(port, options.host, () => {
   const actual = typeof address === 'object' && address ? address.port : port;
   const host = options.host.includes(':') ? `[${options.host}]` : options.host;
   console.log(`fakemomo is running. See your payments at http://${host}:${actual}`);
-  for (const gateway of gateways) console.log(`  ${gateway.name}: http://${host}:${actual}/${gateway.name}`);
-  if (!pawapayCallback) console.log('  No --pawapay-callback set: payments will settle but no callback will be sent.');
+  for (const { name } of gateways) {
+    const callbacks = callbackUrls[name] ? '' : `  (no --${name}-callback set)`;
+    console.log(`  ${name}: http://${host}:${actual}/${name}${callbacks}`);
+  }
 });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit(0));
