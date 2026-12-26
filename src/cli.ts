@@ -20,6 +20,7 @@ Usage: npx fakemomo [options]
   --pawapay-callback <url>  Where to send pawaPay callbacks
   --tranzak-callback <url>  Where to send Tranzak webhooks
   --tranzak-auth-key <key>  The authKey to put in Tranzak webhooks
+  --mtn-callback <url>      Where to send MTN callbacks
   --help, --version`;
 
 function fail(message: string): never {
@@ -39,6 +40,7 @@ function readOptions() {
         'pawapay-callback': { type: 'string' },
         'tranzak-callback': { type: 'string' },
         'tranzak-auth-key': { type: 'string' },
+        'mtn-callback': { type: 'string' },
         help: { type: 'boolean' },
         version: { type: 'boolean' },
       },
@@ -59,7 +61,7 @@ function number(name: 'port' | 'settle-ms' | 'late-ms' | 'retry-speed', fallback
   return value;
 }
 
-function callbackUrl(name: 'pawapay-callback' | 'tranzak-callback'): string | undefined {
+function callbackUrl(name: 'pawapay-callback' | 'tranzak-callback' | 'mtn-callback'): string | undefined {
   const text = options[name];
   if (text === undefined) return undefined;
   if (!URL.canParse(text) || !/^https?:$/.test(new URL(text).protocol)) fail(`--${name} must be an http(s) URL`);
@@ -81,6 +83,7 @@ const port = number('port', DEFAULT_PORT, 0, 65535);
 const callbackUrls: Record<string, string | undefined> = {
   pawapay: callbackUrl('pawapay-callback'),
   tranzak: callbackUrl('tranzak-callback'),
+  mtn: callbackUrl('mtn-callback'),
 };
 const gateways = createGateways({ tranzakAuthKey: options['tranzak-auth-key'] });
 const engine = new Engine({
