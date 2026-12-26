@@ -10,6 +10,7 @@ export interface Received {
   method: string | undefined;
   headers: IncomingHttpHeaders;
   body: any;
+  raw: string;
 }
 
 export async function listen(server: Server): Promise<string> {
@@ -23,7 +24,7 @@ export async function startReceiver(t: TestContext, respond: (count: number) => 
   const server = http.createServer(async (req, res) => {
     let text = '';
     for await (const chunk of req) text += chunk;
-    received.push({ at: Date.now(), method: req.method, headers: req.headers, body: JSON.parse(text) });
+    received.push({ at: Date.now(), method: req.method, headers: req.headers, body: JSON.parse(text), raw: text });
     res.statusCode = await respond(received.length);
     res.end();
   });
