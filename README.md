@@ -4,7 +4,8 @@ A free local simulator of mobile money gateways. Test payments and callbacks off
 
 Unofficial, not affiliated with any gateway. MIT licence, no accounts, no telemetry.
 
-**Status:** pawaPay deposits (Merchant API v2) work, directly and through the Payment Page. Tranzak and MTN MoMo are planned.
+**Status:** pawaPay deposits (Merchant API v2) work, directly and through the Payment Page.
+Tranzak collections work, by mobile wallet charge and web redirect. MTN MoMo is planned.
 
 ## Quick start
 
@@ -29,6 +30,9 @@ curl http://127.0.0.1:23710/pawapay/v2/deposits \
 
 In your app, change the pawaPay base URL from `https://api.sandbox.pawapay.io` to
 `http://127.0.0.1:23710/pawapay`. Any token is accepted.
+
+For Tranzak, change `https://dsapi.tranzak.me` to `http://127.0.0.1:23710/tranzak` and start fakemomo with
+`--tranzak-callback <url>`. Any `appId` and `appKey` are accepted.
 
 ## Local page
 
@@ -58,7 +62,7 @@ POST requests need `Content-Type: application/json`.
 | - | - |
 | `GET /_fakemomo/payments` | All payments and every callback attempt |
 | `POST /_fakemomo/scenario` | `{"default"?, "next"?, "failureReason"?}` |
-| `POST /_fakemomo/payments/pawapay/{id}/resend` | Send the callback again, once |
+| `POST /_fakemomo/payments/{gateway}/{id}/resend` | Send the callback again, once |
 | `POST /_fakemomo/reset` | Forget payments and stop pending callbacks. Scenario settings are kept |
 
 With `next`, `failureReason` applies once. Without it, the reason stays until you change it.
@@ -73,6 +77,8 @@ With `next`, `failureReason` applies once. Without it, the reason stays until yo
 | `--late-ms` | 15000 | Extra wait for `late-callback` |
 | `--retry-speed` | 60 | Shortens retry waits: 1 minute becomes 1 second |
 | `--pawapay-callback` | none | Where to send pawaPay callbacks |
+| `--tranzak-callback` | none | Where to send Tranzak webhooks. A `callbackUrl` in the request wins |
+| `--tranzak-auth-key` | empty | The `authKey` to put in Tranzak webhooks |
 
 ## pawaPay details
 
@@ -102,6 +108,29 @@ Checked against the [public docs](https://docs.pawapay.io/v2) on 2026-12-26, not
   `phoneNumber` is a `MISSING_PARAMETER`; countries other than `CMR` are an `INVALID_PARAMETER`; a `depositId` that
   was already paid still gets a page.
 - Redirect responses to callbacks count as failures and are not followed.
+
+## Tranzak details
+
+Checked against the [public docs](https://docs.developer.tranzak.me) on 2026-12-26, not yet against real sandbox responses.
+
+- Routes: `/auth/token`, `/xp021/v1/request/create`, `/create-mobile-wallet-charge` and `/details`.
+- `create` returns a `paymentAuthUrl` to a small local page with Pay and Cancel. There is no phone number in this flow, so
+  choose the scenario with the header, "next" or the default.
+- `mchTransactionRef` is required for mobile charges and must be unique, as documented.
+- Only XAF. Not simulated: currency conversion, `/cancel`, `/void`, `/refresh-transaction-status`, `/history`, the
+  `PAYER_REDIRECT_REQUIRED` and `CANCELLED/REFUNDED` statuses, and the token rate limit.
+- Tranzak's own sandbox test numbers have no special effect here.
+
+**UNVERIFIED:**
+
+- Webhooks are sent once, wait up to 30 seconds, and count as delivered on any 2xx.
+- Error texts, and code 5002 with HTTP 200 for invalid input, a repeated reference and an unknown `requestId`.
+- HTTP 401 for a missing token (error code 401 is documented).
+- A new mobile charge is `PAYMENT_IN_PROGRESS` at once.
+- `amount` must be a JSON number, not a string.
+- Fees are always 0, and `paymentMethod` is always `MTN Momo`.
+- After a failed payment the payer also returns to `returnUrl`. Nothing is added to `returnUrl` or `cancelUrl`.
+- `mchTransactionRef` is `null` when not sent, and `authKey` is empty when not set.
 
 ## Tests
 
