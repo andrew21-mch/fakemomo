@@ -60,11 +60,19 @@ pre { margin: 0; padding: 1rem 1.1rem; overflow-x: auto; background: var(--carbo
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; min-width: 38rem; }
 th, td { text-align: left; vertical-align: top; padding: .65rem 1.25rem .65rem 0; border-bottom: 1px solid var(--rule); }
-td code { white-space: nowrap; }
+td code, p code { white-space: nowrap; }
+.after { margin-top: 1.5rem; }
+nav a { margin-left: 1.1rem; white-space: nowrap; }
+.look { display: grid; grid-template-columns: 1fr 1.25fr; gap: 3rem; align-items: start; }
+.look img { width: 100%; height: auto; border: 2px solid var(--carbon); }
+details { max-width: 46rem; border-bottom: 1px solid var(--rule); }
+summary { padding: .8rem 0; font-weight: 600; cursor: pointer; }
 footer { margin-top: 5rem; padding-top: 1.5rem; padding-bottom: 3rem; }
 
 @media (max-width: 46rem) {
-  .top { padding-bottom: 2rem; }
+  .top { padding-bottom: 2rem; flex-wrap: wrap; gap: .5rem 1.5rem; }
+  nav a { margin: 0 .9rem 0 0; }
+  .look { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   .book { grid-template-columns: minmax(0, 1fr); }
   fieldset { border-right: 0; border-bottom: 2px dashed var(--rule); }
   .pick { display: flex; justify-content: space-between; gap: 1rem; }
@@ -78,7 +86,7 @@ footer { margin-top: 5rem; padding-top: 1.5rem; padding-bottom: 3rem; }
 </head>
 <body>
 <main>
-  <div class="top"><span class="name">fakemomo</span><a href="https://github.com/andrew21-mch/fakemomo">GitHub</a></div>
+  <div class="top"><span class="name">fakemomo</span><nav aria-label="Main"><a href="#start">Get started</a> <a href="#questions">Questions</a> <a href="https://www.npmjs.com/package/fakemomo">npm</a> <a href="https://github.com/andrew21-mch/fakemomo">GitHub</a></nav></div>
 
   <h1>Test the callbacks that come late, twice or never</h1>
   <p class="lead">fakemomo simulates pawaPay, Tranzak and MTN MoMo on your own computer. Your app sends a payment, and the
@@ -107,6 +115,16 @@ footer { margin-top: 5rem; padding-top: 1.5rem; padding-bottom: 3rem; }
   </div>
 
   <section>
+    <h2>Why it exists</h2>
+    <p>With mobile money, your app does not know at once whether the customer paid. The customer confirms on their phone, and
+    the gateway tells your app later by calling a URL on your server. That call is the callback.</p>
+    <p>Many payment bugs hide in that wait. A callback comes twice and the customer is credited twice. It comes before your
+    app has saved the payment, so nothing matches. It never comes, and a paid order stays unpaid.</p>
+    <p>These are hard to cause on purpose with a real sandbox, and it cannot reach an app on your own computer without a
+    public address. fakemomo runs next to your app, so you can cause each one whenever you want and see what your app does.</p>
+  </section>
+
+  <section id="start">
     <h2>Get your first callback</h2>
     <p>You need Node 20 or newer, and three terminals.</p>
     <ol class="steps">
@@ -124,8 +142,13 @@ footer { margin-top: 5rem; padding-top: 1.5rem; padding-bottom: 3rem; }
 
   <section>
     <h2>Use it with your app</h2>
-    <p>Change the gateway’s base URL. Any fake credentials are accepted. The README has
-    <a href="https://github.com/andrew21-mch/fakemomo#use-it-with-your-app">Laravel, Node and GitHub Actions examples</a>.</p>
+    <p>Your payment code stays the same. Only the gateway’s base URL changes, and only on your computer. In a Laravel app
+    using pawaPay, for example, that can be two lines in <code>.env</code>:</p>
+<pre tabindex="0"><code>PAWAPAY_URL=http://127.0.0.1:23710/pawapay
+PAWAPAY_TOKEN=anything</code></pre>
+    <p class="after">Then start fakemomo with the address of your own callback route:</p>
+<pre tabindex="0"><code>npx fakemomo --pawapay-callback http://localhost:8000/webhooks/pawapay</code></pre>
+    <p class="after">Any fake credentials are accepted. These are the addresses to use:</p>
     <div class="scroll" tabindex="0" role="region" aria-label="Gateways"><table>
       <thead><tr><th>Gateway</th><th>Base URL</th><th>What is simulated</th></tr></thead>
       <tbody>
@@ -134,6 +157,28 @@ footer { margin-top: 5rem; padding-top: 1.5rem; padding-bottom: 3rem; }
         <tr><td>MTN&nbsp;MoMo</td><td><code>http://127.0.0.1:23710/mtn</code></td><td>Collections (request to pay)</td></tr>
       </tbody>
     </table></div>
+    <p class="after">The README has complete <a href="https://github.com/andrew21-mch/fakemomo#use-it-with-your-app">Laravel, Node
+    and GitHub Actions examples</a>.</p>
+  </section>
+
+  <section class="look">
+    <div>
+      <h2>See every payment and callback</h2>
+      <p>Open <code>http://127.0.0.1:23710</code> while fakemomo is running. You see each payment, every callback that was
+      sent, and what your app answered.</p>
+      <p>Fixed a bug in your callback route? Click “Resend callback” to try the same payment again.</p>
+    </div>
+    <img src="payments.png" width="1520" height="1752" loading="lazy" alt="The fakemomo page with two payments: 500 XAF through pawaPay, succeeded with three callbacks delivered, and 25 EUR through MTN, failed with the reason APPROVAL_REJECTED.">
+  </section>
+
+  <section>
+    <h2>Run it in your automated tests</h2>
+    <p>A test can choose what happens to the next payment, then check what your app did:</p>
+<pre tabindex="0"><code>curl http://127.0.0.1:23710/_fakemomo/scenario \
+  -H 'Content-Type: application/json' \
+  -d '{"next":"duplicate-callback"}'</code></pre>
+    <p class="after">You can also list the payments and clear them between tests. Add <code>--settle-ms 100</code> so
+    payments finish in a tenth of a second instead of two seconds.</p>
   </section>
 
   <section>
@@ -142,6 +187,17 @@ footer { margin-top: 5rem; padding-top: 1.5rem; padding-bottom: 3rem; }
     sandbox responses yet. Every guess is marked UNVERIFIED in the README, so do a final test with the real sandbox before
     you go live.</p>
     <p>If you see a difference, <a href="https://github.com/andrew21-mch/fakemomo/issues">report it on GitHub</a>.</p>
+  </section>
+
+  <section id="questions">
+    <h2>Questions</h2>
+    <details><summary>Does any real money move?</summary><p>No. fakemomo never contacts a gateway or a phone company. It only talks to your app.</p></details>
+    <details><summary>Do I need an account with pawaPay, Tranzak or MTN?</summary><p>Not to use fakemomo. You need one before you go live.</p></details>
+    <details><summary>Does it work without internet?</summary><p>Yes, once it is installed. <code>npx</code> needs internet the first time, to download it.</p></details>
+    <details><summary>Which programming languages does it work with?</summary><p>Any of them. Your app only needs to send HTTP requests. Node has to be installed to run fakemomo itself.</p></details>
+    <details><summary>What if I use a phone number that is not on the list?</summary><p>The payment succeeds, unless you choose another default on the local page.</p></details>
+    <details><summary>Does it replace the gateway’s sandbox?</summary><p>No. Use fakemomo while you build and in automated tests, then test once more with the real sandbox.</p></details>
+    <details><summary>My gateway is not here. Can I add it?</summary><p>Yes. The <a href="https://github.com/andrew21-mch/fakemomo/blob/main/CONTRIBUTING.md">contributor guide</a> has a complete example. Each gateway is one adapter.</p></details>
   </section>
 </main>
 <footer>
