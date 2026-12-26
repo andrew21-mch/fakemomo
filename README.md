@@ -5,7 +5,8 @@ A free local simulator of mobile money gateways. Test payments and callbacks off
 Unofficial, not affiliated with any gateway. MIT licence, no accounts, no telemetry.
 
 **Status:** pawaPay deposits (Merchant API v2) work, directly and through the Payment Page.
-Tranzak collections work, by mobile wallet charge and web redirect. MTN MoMo is planned.
+Tranzak collections work, by mobile wallet charge and web redirect. MTN MoMo
+Collections (request to pay) work.
 
 ## Quick start
 
@@ -33,6 +34,9 @@ In your app, change the pawaPay base URL from `https://api.sandbox.pawapay.io` t
 
 For Tranzak, change `https://dsapi.tranzak.me` to `http://127.0.0.1:23710/tranzak` and start fakemomo with
 `--tranzak-callback <url>`. Any `appId` and `appKey` are accepted.
+
+For MTN, change `https://sandbox.momodeveloper.mtn.com` to `http://127.0.0.1:23710/mtn`. Any API user, API key and
+subscription key are accepted. Callbacks go to the `X-Callback-Url` header, or to `--mtn-callback <url>`.
 
 ## Local page
 
@@ -78,6 +82,7 @@ With `next`, `failureReason` applies once. Without it, the reason stays until yo
 | `--retry-speed` | 60 | Shortens retry waits: 1 minute becomes 1 second |
 | `--pawapay-callback` | none | Where to send pawaPay callbacks |
 | `--tranzak-callback` | none | Where to send Tranzak webhooks. A `callbackUrl` in the request wins |
+| `--mtn-callback` | none | Where to send MTN callbacks. An `X-Callback-Url` header wins |
 | `--tranzak-auth-key` | empty | The `authKey` to put in Tranzak webhooks |
 
 ## pawaPay details
@@ -131,6 +136,32 @@ Checked against the [public docs](https://docs.developer.tranzak.me) on 2026-12-
 - Fees are always 0, and `paymentMethod` is always `MTN Momo`.
 - After a failed payment the payer also returns to `returnUrl`. Nothing is added to `returnUrl` or `cancelUrl`.
 - `mchTransactionRef` is `null` when not sent, and `authKey` is empty when not set.
+
+## MTN MoMo details
+
+Checked against the [public docs and API schema](https://momodeveloper.mtn.com) on 2026-12-26, not yet against real
+sandbox responses.
+
+- Routes: `POST /v1_0/apiuser`, `POST /v1_0/apiuser/{id}/apikey`, `POST /collection/token/`,
+  `POST /collection/v1_0/requesttopay` and `GET /collection/v1_0/requesttopay/{referenceId}`.
+- As documented: with `X-Target-Environment: sandbox` the only currency is EUR. `X-Reference-Id` must be a version 4 UUID.
+  Messages over 160 characters or with an apostrophe are refused. `X-Target-Environment` is required on the status check too.
+- A 400 has no body, as in MTN's schema. fakemomo adds an `x-fakemomo-reason` header that says what was wrong.
+- The callback has the same body as the status check, so it does **not** contain your reference ID. Put your own ID in
+  `externalId` or in the callback URL.
+- Not simulated: the rule that callback URLs use https and the host registered as `providerCallbackHost`, and matching the
+  currency to the country outside the sandbox.
+- MTN's own sandbox test numbers have no special effect here.
+
+**UNVERIFIED:**
+
+- `reason` as an object with `code` and `message`: MTN's schema says so.
+- All `reason` messages except the ones for `PAYER_NOT_FOUND` and `INTERNAL_PROCESSING_ERROR`.
+- `token_type` is `access_token` and `expires_in` is 3600.
+- The bodies of 401 responses, and 400 for a missing `X-Target-Environment`.
+- Callbacks wait up to 30 seconds and count as delivered on any 2xx. They are sent once, as documented.
+- Callbacks use POST, as in the spec and MTN's callback page. Another MTN page says PUT, and MTN asks you to allow both.
+- Which fields are required: `amount`, `currency` and `payer`.
 
 ## Tests
 
