@@ -8,7 +8,8 @@ import { randomUUID } from 'node:crypto';
 import { isObject, type GatewayAdapter, type GatewayRequest, type Reply } from '../adapter.js';
 import type { Engine, Payment, State } from '../core/engine.js';
 import type { Scenario } from '../core/scenarios.js';
-import { messagePage, payPage, waitingPage } from './pawapay-page.js';
+import { isHttpUrl, messagePage, waitingPage } from '../html.js';
+import { payPage } from './pawapay-page.js';
 
 const MINUTE = 60_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -297,10 +298,6 @@ function pageNotFound(): Reply {
 
 function pageExpired(): Reply {
   return { status: 410, html: messagePage('Page expired', 'Payment pages work for 15 minutes. Start the payment again.') };
-}
-
-function isHttpUrl(text: string): boolean {
-  return URL.canParse(text) && /^https?:$/.test(new URL(text).protocol);
 }
 
 // ---- Checks shared by both ----
